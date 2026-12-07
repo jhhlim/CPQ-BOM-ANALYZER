@@ -1,39 +1,42 @@
-# CPQ-BOM-ANALYZER
+# CPQ BOM Analyzer
 
-Upload / ingest docs (compatibility rules, policies, known issues)
+FastAPI service that reviews an enterprise bill of materials against ingested policy and compatibility documents.
 
-Paste BOM text
+`POST /analyze` embeds the BOM, retrieves the nearest pgvector chunks (optionally filtered by product line and region), and asks the model for strict JSON:
 
-API returns structured JSON:
+- risks, with severity and a recommended action
+- missing parts
+- suggested upsells
+- required approvals
 
-risks
+Every item has to include evidence: source title, document id, chunk id, and a short quote. The system prompt tells the model to answer "Insufficient evidence" when the retrieved context does not support a claim.
 
-missing parts
+## Endpoints
 
-upsells
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Liveness |
+| `POST` | `/ingest` | Chunk and embed documents from a filesystem path |
+| `POST` | `/analyze` | Review BOM text |
+| `GET` | `/sources/{doc_id}` | Inspect one ingested document |
 
-approvals
+## Stack
 
-citations (doc + chunk IDs + short quote)
+Python, FastAPI, SQLAlchemy, PostgreSQL, pgvector, OpenAI embeddings and chat.
 
-You are an enterprise CPQ/quote risk analyst. You must ONLY use the provided CONTEXT.
-If the CONTEXT does not contain the needed information, say "Insufficient evidence" and do not guess.
-For every item you output (risk/missing/upsell/approval), include at least one citation pointing to the specific chunk(s).
-Return STRICT JSON only that matches the provided schema.
+## Setup
 
-BOM/Quote Text:
-{bom_text}
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-Business context:
-- product_line: {product_line}
-- region: {region}
+Create the database named in `.env`, apply `scripts/init_db.sql`, set `OPENAI_API_KEY`, then:
 
-CONTEXT (retrieved snippets):
-{context_snippets}
+```bash
+uvicorn app.main:app --reload
+```
 
-Task:
-1) Identify risks (compatibility, known issues, constraints, performance, policy).
-2) Identify missing required parts (dependencies, required kits, cabling, licensing).
-3) Suggest upsells (support, data protection, performance tier, services).
-4) Identify required approvals (discount exceptions, non-standard config, compliance).
-5) Provide citations for each item: (doc_title, doc_id, chunk_id, quote).
+`.env` is gitignored. Keep API keys and database passwords out of the repo.
